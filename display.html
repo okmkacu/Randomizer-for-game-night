@@ -25,6 +25,7 @@
   <div class="chips" id="names"></div>
 </section>
 <section id="teams" class="grid reveal" hidden></section>
+<section id="board" hidden></section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <p id="err" role="alert"></p>
 </main>
@@ -35,7 +36,45 @@ const url = new URL("./", location.href).href;
 new QRCode($("qr"), { text: url, width: 1024, height: 1024, correctLevel: QRCode.CorrectLevel.L });
 $("url").textContent = url;
 let last = "";
+const COLORS = ["#ff9d2e","#35d0a0","#7c5cff","#ff6b8b","#3db8ff","#ffd43b","#b4e35a","#e07bff"];
+const color = t => COLORS[(t - 1) % COLORS.length];
+
+function roundChart(g) {
+  const max = Math.max(1, ...g.teams.map(t => t.points));
+  return [el("h2", {}, "Round " + g.round + " scores"),
+    el("div", { class: "bars" }, ...g.teams.map(t => el("div", { class: "bar" },
+      el("b", {}, (t.points > 0 ? "+" : "") + t.points),
+      el("i", { style: `height:${Math.max(1, 75 * t.points / max)}%;background:${color(t.team)}` }),
+      el("span", {}, "Team " + t.team))))];
+}
+
+function overallTable(g) {
+  const sorted = [...g.teams].sort((a, b) => b.total - a.total || a.team - b.team);
+  const rank = t => 1 + sorted.filter(x => x.total > t.total).length;   // ties share a place
+  return [el("h2", {}, g.rounds ? "Overall scores after round " + g.rounds : "Let the game begin!"),
+    el("table", {}, el("tr", {}, el("th", {}, "Place"), el("th", {}, "Team"), el("th", {}, "Total")),
+      ...sorted.map(t => el("tr", { class: g.rounds && rank(t) === 1 ? "lead" : "" },
+        el("td", {}, String(rank(t))),
+        el("td", { style: `border-left:8px solid ${color(t.team)}` }, "Team " + t.team, el("small", {}, t.names.join(", "))),
+        el("td", { class: "total" }, String(t.total)))))];
+}
+
+let lastBoard = "";
 poll(async () => {
+  const g = await rpc("gn_scoreboard");
+  const playing = g.view !== "lobby";
+  $("board").hidden = !playing;
+  if (playing) {
+    $("join").hidden = $("teams").hidden = true;
+    last = "";                       // redraw the lobby when the game ends
+    const k = JSON.stringify(g);
+    if (k !== lastBoard) {
+      lastBoard = k;
+      $("board").replaceChildren(...(g.view === "round" ? roundChart(g) : overallTable(g)));
+    }
+    return;
+  }
+  lastBoard = "";
   const s = await rpc("gn_display");
   const key = JSON.stringify(s);
   if (key === last) return;
