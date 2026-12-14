@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AWS Game Night - Teams</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d0f1f;color:#f2f3fa;font:18px/1.45 system-ui,sans-serif;padding:24px}
+  main{max-width:1200px;margin:auto;text-align:center}
+  h1{font-size:clamp(26px,4vw,46px);margin:8px 0 20px}
+  h1 span{color:#ff9d2e}
+  input,select,button{font:inherit;padding:12px 16px;border-radius:10px;border:1px solid #3a3f66;background:#171a33;color:inherit;margin:4px}
+  button{background:#ff9d2e;color:#14101f;border:0;font-weight:700;cursor:pointer}
+  button.quiet{background:#272b4d;color:#f2f3fa}
+  .box{max-width:420px;margin:auto}.box input,.box button{width:100%}
+  #qr{display:inline-block;background:#fff;padding:16px;border-radius:14px}
+  .count{font-size:56px;font-weight:800;color:#35d0a0;margin:8px}
+  .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px 0}
+  .chip{background:#1d2140;border-radius:99px;padding:6px 14px}
+  .chip button{background:none;color:#ff8080;padding:0 0 0 8px;margin:0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:20px 0}
+  .team{background:#171a33;border:2px solid #7c5cff;border-radius:14px;padding:16px;font-size:22px}
+  .team h2{margin:0 0 8px;color:#ff9d2e}
+  .big{font-size:80px;font-weight:800;color:#35d0a0;margin:0}
+  #err{color:#ff8080;min-height:1.5em;text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <h1>AWS <span>Game Night</span></h1>
+  <div id="app">Loading...</div>
+  <p id="err" role="alert"></p>
+</main>
+<script>
+// ===== Fill these two in: Supabase > Project Settings > API =====
+const SUPABASE_URL = "https://YOUR-PROJECT.supabase.co";
+const SUPABASE_KEY = "YOUR-ANON-OR-PUBLISHABLE-KEY";
+// ================================================================
+
+const HOST = new URLSearchParams(location.search).has("host");
+const app = document.getElementById("app");
+const err = document.getElementById("err");
+const store = {
+  get(k){ try { return localStorage.getItem(k) } catch { return null } },
+  set(k,v){ try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k,v) } catch {} }
+};
+let token = store.get("gn_token"), pass = "", view = "", mode = "teams", value = 4;
+
+async function rpc(name, args = {}) {
+  const headers = { apikey: SUPABASE_KEY, "Content-Type": "application/json" };
+  if (SUPABASE_KEY.startsWith("eyJ")) headers.Authorization = "Bearer " + SUPABASE_KEY;
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, { method: "POST", headers, body: JSON.stringify(args) });
+  const text = await r.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!r.ok) throw new Error(data?.message || "Request failed");
+  return data;
+}
+
+// el("div", {class:"x", onclick:fn}, child, "text") - text is never parsed as HTML
+function el(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k,v] of Object.entries(props)) k.startsWith("on") ? n[k] = v : n.setAttribute(k, v);
+  n.append(...kids);
+  return n;
+}
+// only redraw when something changed, so typing is not interrupted
+function show(key, ...nodes) { if (key !== view) { view = key; app.replaceChildren(...nodes); } }
+async function act(fn) {
+  err.textContent = "";
+  try { await fn(); await refresh(); } catch (e) { err.textContent = e.message; }
+}
+
+async function player() {
+  if (token) {
+    const me = await rpc("gn_me", { p_token: token });
+    if (!me) { token = null; store.set("gn_token", null); return player(); }
+    if (me.team) return show(JSON.stringify(me),
+      el("p", {}, me.name + ", you are in"),
+      el("p", { class: "big" }, "Team " + me.team),
+      el("div", { class: "chips" }, ...me.mates.map(m => el("span", { class: "chip" }, m))));
+    return show(JSON.stringify(me),
+      el("h2", {}, "You're in, " + me.name + "!"),
+      el("p", {}, me.open ? "Waiting for everyone to sign up..." : "Sign-up is closed. Teams are coming..."));
+  }
+  const { open } = await rpc("gn_status");
+  if (!open) return show("closed", el("h2", {}, "Sign-up is closed"));
+  const name = el("input", { placeholder: "Your name", maxlength: "30", "aria-label": "Your name" });
+  const form = el("form", { class: "box", onsubmit: e => { e.preventDefault(); act(async () => {
+    token = await rpc("gn_join", { p_name: name.value }); store.set("gn_token", token);
+  }); } }, name, el("button", {}, "Join"));
+  show("form", form);
+}
+
+function login() {
+  const input = el("input", { type: "password", placeholder: "Host password", "aria-label": "Host password" });
+  show("login", el("form", { class: "box", onsubmit: e => { e.preventDefault(); act(async () => {
+    await rpc("gn_admin_state", { p_pass: input.value }); pass = input.value;
+  }); } }, input, el("button", {}, "Open host screen")));
+}
+
+async function host() {
+  if (!pass) return login();
+  const s = await rpc("gn_admin_state", { p_pass: pass });
+  const teams = {};
+  s.players.forEach(p => p.team && (teams[p.team] ||= []).push(p.name));
+  const made = Object.keys(teams).length > 0;
+  const nodes = [];
+  const button = (label, fn, cls = "") => el("button", { class: cls, onclick: () => act(fn) }, label);
+  const chips = () => el("div", { class: "chips" }, ...s.players.map(p =>
+    el("span", { class: "chip" }, p.name, el("button", { title: "Remove " + p.name, onclick: () =>
+      confirm("Remove " + p.name + "?") && act(() => rpc("gn_remove", { p_pass: pass, p_id: p.id })) }, "✕"))));
+
+  if (s.open) {
+    const url = location.origin + location.pathname;
+    const qr = el("div", { id: "qr" });
+    new QRCode(qr, { text: url, width: 320, height: 320 });
+    nodes.push(el("p", {}, "Scan to sign up"), qr, el("p", {}, url),
+      el("div", { class: "count" }, String(s.players.length)), chips(),
+      button("Close sign-up", () => rpc("gn_set_open", { p_pass: pass, p_open: false })));
+  } else {
+    const select = el("select", { "aria-label": "Split by", onchange: e => mode = e.target.value },
+      el("option", { value: "teams" }, "Number of teams"),
+      el("option", { value: "size" }, "Members per team (max)"));
+    select.value = mode;
+    const num = el("input", { type: "number", min: "1", value: String(value), "aria-label": "Number", oninput: e => value = +e.target.value });
+    nodes.push(el("p", {}, s.players.length + " players signed up"), select, num,
+      button(made ? "Shuffle again" : "Generate teams", async () => {
+        if (made && !confirm("Shuffle everyone into new teams?")) return;
+        await rpc("gn_generate", { p_pass: pass, p_mode: mode, p_value: value });
+      }),
+      made ? el("div", { class: "grid" }, ...Object.entries(teams).map(([n, names]) =>
+        el("div", { class: "team" }, el("h2", {}, "Team " + n), ...names.map(x => el("div", {}, x))))) : chips(),
+      button("Reopen sign-up", () => rpc("gn_set_open", { p_pass: pass, p_open: true }), "quiet"));
+  }
+  nodes.push(button("New game (delete everyone)", async () => {
+    if (confirm("Delete all players and start over?")) await rpc("gn_reset", { p_pass: pass });
+  }, "quiet"));
+  show(JSON.stringify(s), ...nodes);
+}
+
+let busy = false;
+async function refresh() {
+  if (busy) return;
+  busy = true;
+  try { await (HOST ? host() : player()); } finally { busy = false; }
+}
+async function tick() {
+  try { await refresh(); } catch (e) { err.textContent = e.message === "Failed to fetch" ? "No connection, retrying..." : e.message; }
+  setTimeout(tick, 3000);
+}
+tick();
+</script>
+</body>
+</html>
