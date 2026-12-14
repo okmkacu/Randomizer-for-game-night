@@ -22,3 +22,15 @@ button:disabled{opacity:.4;cursor:default}
 @keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
 .big{font-size:80px;font-weight:800;color:#35d0a0;margin:0}
 #err{color:#ff8080;min-height:1.5em;text-align:center}
+#board h2{font-size:clamp(24px,5vh,48px);margin:8px 0 16px}
+.bars{display:flex;justify-content:center;align-items:flex-end;gap:3vw;height:62vh}
+.bar{flex:1;max-width:220px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;font-size:clamp(20px,3vh,34px)}
+.bar i{display:block;border-radius:14px 14px 0 0;animation:grow 1.2s ease-out both;transform-origin:bottom}
+.bar b{font-size:1.4em}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+table{width:100%;border-collapse:separate;border-spacing:0 10px;font-size:clamp(18px,3vh,32px)}
+td,th{background:#171a33;padding:12px 16px;text-align:left}
+td small{display:block;color:#a9adcc;font-size:.6em}
+td.total{font-weight:800;color:#35d0a0;text-align:right;font-size:1.4em}
+tr.lead td{background:#3a2a12}
+.scorebox{display:inline-block;margin:8px}.scorebox input{width:130px}
