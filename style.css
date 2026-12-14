@@ -1,0 +1,24 @@
+*{box-sizing:border-box}
+body{margin:0;background:#0d0f1f;color:#f2f3fa;font:18px/1.45 system-ui,sans-serif;padding:24px}
+main{max-width:1400px;margin:auto;text-align:center}
+h1{font-size:clamp(26px,4vw,46px);margin:8px 0 20px}
+h1 span{color:#ff9d2e}
+[hidden]{display:none!important}
+input,select,button{font:inherit;padding:12px 16px;border-radius:10px;border:1px solid #3a3f66;background:#171a33;color:inherit;margin:4px}
+button{background:#ff9d2e;color:#14101f;border:0;font-weight:700;cursor:pointer}
+button.quiet{background:#272b4d;color:#f2f3fa}
+button:disabled{opacity:.4;cursor:default}
+.box{max-width:420px;margin:auto}.box input,.box button{width:100%}
+.panel{background:#131630;border-radius:14px;padding:16px;margin:14px 0}
+#qr{display:inline-block;background:#fff;padding:16px;border-radius:14px}
+.count{font-size:56px;font-weight:800;color:#35d0a0;margin:8px}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px 0}
+.chip{background:#1d2140;border-radius:99px;padding:6px 14px}
+.chip button{background:none;color:#ff8080;padding:0 0 0 8px;margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:20px 0}
+.team{background:#171a33;border:2px solid #7c5cff;border-radius:14px;padding:16px;font-size:clamp(20px,1.8vw,30px)}
+.team h2{margin:0 0 8px;color:#ff9d2e}
+.reveal .team{animation:pop .6s both}
+@keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+.big{font-size:80px;font-weight:800;color:#35d0a0;margin:0}
+#err{color:#ff8080;min-height:1.5em;text-align:center}

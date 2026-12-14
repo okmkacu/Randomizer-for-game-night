@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Screen - AWS Game Night</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1>AWS <span>Game Night</span></h1>
+<section id="join" hidden>
+  <p id="msg"></p>
+  <div id="qr"></div>
+  <p id="url"></p>
+  <div class="count" id="count">0</div>
+  <div class="chips" id="names"></div>
+</section>
+<section id="teams" class="grid reveal" hidden></section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<p id="err" role="alert"></p>
+</main>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const url = new URL("./", location.href).href;
+new QRCode($("qr"), { text: url, width: 360, height: 360 });
+$("url").textContent = url;
+let last = "";
+poll(async () => {
+  const s = await rpc("gn_display");
+  const key = JSON.stringify(s);
+  if (key === last) return;
+  last = key;
+  $("join").hidden = !!s.teams;
+  $("teams").hidden = !s.teams;
+  $("qr").hidden = $("url").hidden = !s.open;
+  $("msg").textContent = s.open ? "Scan to join" : "Sign-up is closed. Teams are coming...";
+  $("count").textContent = s.names.length;
+  $("names").replaceChildren(...s.names.map(n => el("span", { class: "chip" }, n)));
+  $("teams").replaceChildren(...(s.teams || []).map((t, i) =>
+    el("div", { class: "team", style: `animation-delay:${i * .7}s` },
+      el("h2", {}, "Team " + t.team), ...t.names.map(n => el("div", {}, n)))));
+});
+</script>
+</body>
+</html>
