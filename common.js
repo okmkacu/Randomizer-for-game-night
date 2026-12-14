@@ -30,3 +30,8 @@ function poll(fn) {
   };
   tick();
 }
+
+// custom team names; pages still work if names.sql has not been run
+let NAMES = {};
+async function loadNames() { try { NAMES = await rpc("gn_names"); } catch {} }
+const tname = t => NAMES[t] || "Team " + t;
