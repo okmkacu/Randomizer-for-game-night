@@ -27,9 +27,10 @@ async function refresh() {
   if (token) {
     const me = await rpc("gn_me", { p_token: token });
     if (me) {
-      if (me.team) return show(JSON.stringify(me),
+      if (me.team) await loadNames();
+      if (me.team) return show(JSON.stringify([me, NAMES]),
         el("p", {}, me.name + ", you are in"),
-        el("p", { class: "big" }, "Team " + me.team),
+        el("p", { class: "big" }, tname(me.team)),
         el("div", { class: "chips" }, ...me.mates.map(m => el("span", { class: "chip" }, m))));
       return show(JSON.stringify(me),
         el("h2", {}, "You're in, " + me.name + "!"),
