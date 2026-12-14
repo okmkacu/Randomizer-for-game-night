@@ -69,6 +69,24 @@ function overallTable(g) {
       el("td", {}, String(t.total)))))];
 }
 
+// every team on the top score wins; ties are shared
+function winnerScreen(g) {
+  const sorted = [...g.teams].sort((a, b) => b.total - a.total || a.team - b.team);
+  const top = sorted.filter(t => t.total === sorted[0].total);
+  const rest = sorted.slice(top.length, top.length + 2);
+  const confetti = Array.from({ length: 140 }, (_, i) => el("span", { class: "confetti", style:
+    `left:${Math.random() * 100}vw;background:${COLORS[i % COLORS.length]};` +
+    `animation-duration:${3 + Math.random() * 4}s;animation-delay:${Math.random() * -7}s` }));
+  return [el("div", { class: "winner" },
+    el("div", { class: "trophy" }, "🏆"),
+    el("h2", {}, top.length > 1 ? "JOINT WINNERS" : "WINNER"),
+    el("div", { class: "champ" }, top.map(t => tname(t.team)).join(" & ")),
+    el("div", { class: "pts" }, sorted[0].total + " points"),
+    el("div", { class: "members" }, top.flatMap(t => t.names).join(" · ")),
+    el("div", { class: "others" }, ...rest.map(t => el("div", {},
+      `${1 + sorted.filter(x => x.total > t.total).length}. ${tname(t.team)}: ${t.total}`)))), ...confetti];
+}
+
 let lastBoard = "";
 poll(async () => {
   await loadNames();
@@ -82,7 +100,8 @@ poll(async () => {
     const k = JSON.stringify([g, NAMES]);
     if (k !== lastBoard) {
       lastBoard = k;
-      $("board").replaceChildren(...(g.view === "round" ? roundChart(g) : overallTable(g)));
+      const screens = { round: roundChart, winner: winnerScreen };
+      $("board").replaceChildren(...(screens[g.view] || overallTable)(g));
     }
     return;
   }
