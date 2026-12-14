@@ -74,3 +74,17 @@ button.quiet{background:transparent;color:#fff;border:1px solid var(--line);box-
 .scoreboard td:last-child{color:var(--orange);border-radius:0 10px 10px 0}
 .scoreboard tr.lead td{background:linear-gradient(var(--orange),#ffb13d);color:var(--ink)}
 #teams.grid{grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));margin-top:3vh}
+
+/* ===== winner screen ===== */
+.winner .trophy{font-size:18vh;line-height:1.1;animation:pop .8s both,bob 2s .8s ease-in-out infinite}
+.winner h2{margin:0;color:#fff;letter-spacing:.3em;font-size:4vh!important}
+.winner .champ{font-size:min(13vh,9vw);font-weight:800;line-height:1.15;color:var(--orange);overflow-wrap:anywhere;
+  text-shadow:0 0 40px #ff990088;animation:pop .9s .6s both}
+.winner .pts{font-size:5vh;font-weight:800}
+.winner .members{font-size:3vh;color:#cfd8e3;margin:1vh auto;max-width:80vw}
+.winner .others{display:flex;justify-content:center;gap:2vw;flex-wrap:wrap;margin-top:2vh;font-size:3vh}
+.winner .others div{background:var(--ink);border:1px solid var(--line);border-radius:10px;padding:1vh 2vw}
+.confetti{position:fixed;top:-4vh;width:1.1vmin;height:2.2vmin;pointer-events:none;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(112vh) rotate(900deg)}}
+@keyframes bob{50%{transform:translateY(-2vh)}}
+@media (prefers-reduced-motion:reduce){.confetti{display:none}}
