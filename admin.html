@@ -34,6 +34,10 @@
     <input id="newname" placeholder="Add a player by name" maxlength="30" aria-label="Player name">
     <button>Add</button>
   </form>
+  <div class="panel">
+    <label>Or add many from a CSV file<br><input id="csv" type="file" accept=".csv,text/csv"></label>
+    <p id="csvmsg"></p>
+  </div>
   <div class="panel" id="split">
     <select id="mode" aria-label="Split by">
       <option value="teams">Number of teams</option>
@@ -58,7 +62,8 @@ async function load() {
   if (!pass) return;
   s = await rpc("gn_admin_state", { p_pass: pass });
   g = await rpc("gn_scoreboard");
-  const key = JSON.stringify([s, g]);
+  await loadNames();
+  const key = JSON.stringify([s, g, NAMES]);
   if (key === last) return;   // inputs are never redrawn, only the lists
   last = key;
   const teams = {};
@@ -79,11 +84,12 @@ async function load() {
   if (!playing) $("scores").hidden = true;
   $("gamestatus").textContent = !playing ? "Game not started." :
     `Rounds scored: ${g.rounds}. Screen shows ${g.view === "round" ? "round " + g.round : "the overall table"}. ` +
-    "Totals: " + g.teams.map(t => `Team ${t.team}: ${t.total}`).join(", ");
+    "Totals: " + g.teams.map(t => `${tname(t.team)}: ${t.total}`).join(", ");
   $("endround").textContent = `Round ${g.rounds + 1} ended`;
   $("showround").disabled = $("fix").disabled = !g.rounds;
   $("teams").replaceChildren(...Object.entries(teams).map(([n, names]) =>
-    el("div", { class: "team" }, el("h2", {}, "Team " + n), ...names.map(x => el("div", {}, x)))));
+    el("div", { class: "team" }, el("h2", {}, tname(n)), ...names.map(x => el("div", {}, x)),
+      el("button", { type: "button", class: "quiet", onclick: () => rename(n) }, "Rename"))));
   $("players").replaceChildren(...s.players.map(p =>
     el("span", { class: "chip" }, p.name, el("button", { type: "button", title: "Remove " + p.name,
       onclick: () => confirm("Remove " + p.name + "?") && act("gn_remove", { p_id: p.id }) }, "✕"))));
@@ -110,6 +116,34 @@ $("add").onsubmit = async e => {
   e.preventDefault();
   if (await act("gn_add", { p_name: $("newname").value })) $("newname").value = "";
 };
+// uses the column headed "name", or the first column if there is no header
+function namesFromCsv(text) {
+  const rows = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(l => l.trim()).map(line =>
+    [...line.matchAll(/(?:^|[,;])\s*("(?:[^"]|"")*"|[^,;]*)/g)].map(m =>
+      m[1].trim().replace(/^"|"$/g, "").replace(/""/g, '"')));
+  const col = rows.length ? rows[0].findIndex(c => /^(full ?)?name$/i.test(c)) : -1;
+  return (col >= 0 ? rows.slice(1) : rows).map(r => (r[Math.max(col, 0)] || "").trim()).filter(Boolean);
+}
+$("csv").onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  e.target.disabled = true;
+  err.textContent = "";
+  const names = namesFromCsv(await file.text()), skipped = [];
+  let added = 0;
+  for (const [i, name] of names.entries()) {
+    $("csvmsg").textContent = `Adding ${i + 1} of ${names.length}...`;
+    try { await rpc("gn_add", { p_pass: pass, p_name: name }); added++; }
+    catch (x) { skipped.push(`${name} (${x.message})`); }
+  }
+  $("csvmsg").textContent = `Added ${added} of ${names.length}.` + (skipped.length ? " Skipped: " + skipped.join(", ") : "");
+  e.target.value = ""; e.target.disabled = false;
+  await load();
+};
+function rename(team) {
+  const name = prompt("New name for " + tname(team) + " (leave empty to reset)", NAMES[team] || "");
+  if (name !== null) act("gn_rename", { p_team: +team, p_name: name });
+}
 $("generate").onclick = () => {
   if (s.players.some(p => p.team) && !confirm("Shuffle everyone into new teams?")) return;
   act("gn_generate", { p_mode: $("mode").value, p_value: +$("num").value });
@@ -124,7 +158,7 @@ function scoreForm(round, fill) {
     ...g.teams.map(t => {
       const box = el("input", { type: "number", step: "1", required: "", "data-team": t.team });
       if (fill) box.value = fill(t);
-      return el("label", { class: "scorebox" }, "Team " + t.team, el("br"), box);
+      return el("label", { class: "scorebox" }, tname(t.team), el("br"), box);
     }),
     el("br"), el("button", {}, "Save and show"),
     el("button", { type: "button", class: "quiet", onclick: () => form.hidden = true }, "Cancel"));
