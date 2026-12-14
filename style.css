@@ -38,3 +38,39 @@ button:disabled{opacity:.4;cursor:default}
 .scoreboard tr.lead td{background:#ffb02e;color:#14101f}
 .scorebox{display:inline-block;margin:8px}.scorebox input{width:130px}
 .bar span{min-height:3em;line-height:1.4}
+
+/* ===== AWS-inspired theme ===== */
+:root{--orange:#ff9900;--ink:#232f3e;--deep:#0f1b2a;--line:#3b4a5f;--sky:#44b9d6}
+body{font-family:"Open Sans","Helvetica Neue",Arial,sans-serif;min-height:100vh;
+  background:radial-gradient(900px 500px at 85% -10%,#ff990026,transparent 70%),
+    radial-gradient(900px 600px at -10% 110%,#44b9d622,transparent 70%),
+    linear-gradient(160deg,#1b2838,var(--deep) 65%) fixed}
+body::before{content:"";position:fixed;inset:0 0 auto 0;height:6px;background:linear-gradient(90deg,var(--orange),#ffbf4d,var(--orange))}
+header{display:flex;align-items:center;justify-content:center;gap:18px;margin:6px 0 14px;flex-wrap:wrap}
+header h1{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+header h1 span{color:var(--orange)}
+header p{margin:0;width:100%;color:#aeb9c7;font-size:.75em;letter-spacing:.14em;text-transform:uppercase}
+.logo{height:1.6em;font-size:clamp(28px,5vh,56px)}
+input,select{background:var(--deep);border:1px solid var(--line);border-radius:8px}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--sky);outline-offset:1px}
+button{background:var(--orange);color:var(--ink);border-radius:8px;box-shadow:0 3px 0 #b36b00;transition:transform .1s,filter .1s}
+button:hover:enabled{filter:brightness(1.1);transform:translateY(-1px)}
+button:active:enabled{transform:translateY(2px);box-shadow:none}
+button.quiet{background:transparent;color:#fff;border:1px solid var(--line);box-shadow:none}
+.panel,.box{background:#232f3ecc;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px #0006}
+.box{padding:18px}
+#qr{border-radius:16px;box-shadow:0 0 0 6px var(--orange),0 20px 60px #0008}
+#qr:not([hidden]){margin:8px 0}
+.count{color:var(--orange)}
+.big{color:var(--orange)}
+.chip{background:var(--ink);border:1px solid var(--line);border-radius:6px}
+.chip button{box-shadow:none}
+.team{background:var(--ink);border:1px solid var(--line);border-top:6px solid var(--orange);border-radius:10px;box-shadow:0 12px 30px #0006}
+.team h2{color:var(--orange)}
+.bar i{border-radius:8px 8px 0 0;box-shadow:0 0 30px #0006}
+.scoreboard th,.scoreboard td{background:var(--ink)}
+.scoreboard th{background:none;color:var(--orange);letter-spacing:.1em}
+.scoreboard td:first-child{border-radius:10px 0 0 10px}
+.scoreboard td:last-child{color:var(--orange);border-radius:0 10px 10px 0}
+.scoreboard tr.lead td{background:linear-gradient(var(--orange),#ffb13d);color:var(--ink)}
+#teams.grid{grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));margin-top:3vh}
