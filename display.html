@@ -4,20 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Screen - AWS Game Night</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 <style>
   body{padding:8px}
   h1{font-size:clamp(22px,4vh,40px);margin:0}
   #msg{margin:4px 0;font-size:3vh}
   #qr{padding:2.5vmin}
-  #qr img,#qr canvas{width:min(74vh,88vw);height:auto}
+  #qr img,#qr canvas{width:min(70vh,86vw);height:auto}
   #url{margin:4px 0}
+  header{margin:4px 0 0;gap:2vw}
+  header p{display:none}
   body.overall h1{font-size:min(10vh,8vw)}
+  body.overall .logo{font-size:min(8vh,6vw)}
 </style>
 </head>
 <body>
 <main>
-<h1>AWS <span>Game Night</span></h1>
+<header>
+  <img class="logo" src="aws-logo.png" alt="AWS" onerror="this.remove()">
+  <h1>AWS <span>Game Night</span></h1>
+  <p>Student Builder Group · AASTU</p>
+</header>
 <section id="join" hidden>
   <p id="msg"></p>
   <div id="qr"></div>
@@ -37,7 +45,7 @@ const url = new URL("./", location.href).href;
 new QRCode($("qr"), { text: url, width: 1024, height: 1024, correctLevel: QRCode.CorrectLevel.L });
 $("url").textContent = url;
 let last = "";
-const COLORS = ["#ff9d2e","#35d0a0","#7c5cff","#ff6b8b","#3db8ff","#ffd43b","#b4e35a","#e07bff"];
+const COLORS = ["#ff9900","#44b9d6","#7aa116","#e7157b","#8c4fff","#ffd43b","#01a88d","#dd344c"];
 const color = t => COLORS[(t - 1) % COLORS.length];
 
 function roundChart(g) {
