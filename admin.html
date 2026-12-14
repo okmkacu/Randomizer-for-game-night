@@ -15,6 +15,18 @@
 </form>
 <div id="panel" hidden>
   <div class="panel">
+    <p id="gamestatus"></p>
+    <button id="start">Start the game</button>
+    <div id="playing" hidden>
+      <button id="endround"></button>
+      <button id="overall">Show overall scores</button>
+      <button id="showround" class="quiet">Show round scores</button>
+      <button id="fix" class="quiet">Fix last round</button>
+      <button id="endgame" class="quiet">End game (clear scores)</button>
+    </div>
+    <form id="scores" hidden></form>
+  </div>
+  <div class="panel">
     <p id="status"></p>
     <button id="toggle"></button>
   </div>
@@ -22,7 +34,7 @@
     <input id="newname" placeholder="Add a player by name" maxlength="30" aria-label="Player name">
     <button>Add</button>
   </form>
-  <div class="panel">
+  <div class="panel" id="split">
     <select id="mode" aria-label="Split by">
       <option value="teams">Number of teams</option>
       <option value="size">Members per team (max)</option>
@@ -40,12 +52,13 @@
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script>
-let pass = "", s = null, last = "";
+let pass = "", s = null, g = null, last = "";
 
 async function load() {
   if (!pass) return;
   s = await rpc("gn_admin_state", { p_pass: pass });
-  const key = JSON.stringify(s);
+  g = await rpc("gn_scoreboard");
+  const key = JSON.stringify([s, g]);
   if (key === last) return;   // inputs are never redrawn, only the lists
   last = key;
   const teams = {};
@@ -58,6 +71,17 @@ async function load() {
   $("generate").disabled = s.open || !s.players.length;
   $("reveal").textContent = s.revealed ? "Hide from screen" : "Show teams on screen";
   $("reveal").disabled = !made;
+  const playing = g.view !== "lobby";
+  $("start").hidden = playing;
+  $("start").disabled = !made;
+  $("playing").hidden = !playing;
+  $("split").hidden = $("toggle").hidden = $("reveal").hidden = playing;
+  if (!playing) $("scores").hidden = true;
+  $("gamestatus").textContent = !playing ? "Game not started." :
+    `Rounds scored: ${g.rounds}. Screen shows ${g.view === "round" ? "round " + g.round : "the overall table"}. ` +
+    "Totals: " + g.teams.map(t => `Team ${t.team}: ${t.total}`).join(", ");
+  $("endround").textContent = `Round ${g.rounds + 1} ended`;
+  $("showround").disabled = $("fix").disabled = !g.rounds;
   $("teams").replaceChildren(...Object.entries(teams).map(([n, names]) =>
     el("div", { class: "team" }, el("h2", {}, "Team " + n), ...names.map(x => el("div", {}, x)))));
   $("players").replaceChildren(...s.players.map(p =>
@@ -91,6 +115,37 @@ $("generate").onclick = () => {
   act("gn_generate", { p_mode: $("mode").value, p_value: +$("num").value });
 };
 $("reveal").onclick = () => act("gn_show", { p_show: !s.revealed });
+// score inputs are built on click, so polling never wipes what you type
+function scoreForm(round, fill) {
+  const form = $("scores");
+  form.dataset.round = round;
+  form.hidden = false;
+  form.replaceChildren(el("p", {}, "Points scored in round " + round),
+    ...g.teams.map(t => {
+      const box = el("input", { type: "number", step: "1", required: "", "data-team": t.team });
+      if (fill) box.value = fill(t);
+      return el("label", { class: "scorebox" }, "Team " + t.team, el("br"), box);
+    }),
+    el("br"), el("button", {}, "Save and show"),
+    el("button", { type: "button", class: "quiet", onclick: () => form.hidden = true }, "Cancel"));
+  form.querySelector("input")?.focus();
+}
+$("scores").onsubmit = async e => {
+  e.preventDefault();
+  const points = Object.fromEntries([...e.target.querySelectorAll("input")].map(i => [i.dataset.team, +i.value]));
+  if (await act("gn_score_round", { p_round: +e.target.dataset.round, p_points: points })) e.target.hidden = true;
+};
+$("start").onclick = () => act("gn_start");
+$("endround").onclick = () => scoreForm(g.rounds + 1);
+$("fix").onclick = async () => {
+  const round = g.rounds;
+  // show the last round first so its saved points can be filled in
+  if (g.round !== round) { err.textContent = "Type all the points for round " + round + " again."; return scoreForm(round); }
+  scoreForm(round, t => t.points);
+};
+$("overall").onclick = () => act("gn_view", { p_view: "overall" });
+$("showround").onclick = () => act("gn_view", { p_view: "round" });
+$("endgame").onclick = () => confirm("End the game and delete ALL scores?") && act("gn_end_game");
 $("reset").onclick = () => confirm("Delete all players and start over?") && act("gn_reset");
 poll(load);
 </script>
