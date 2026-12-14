@@ -27,7 +27,8 @@
       <button id="overall">Show overall scores</button>
       <button id="showround" class="quiet">Show round scores</button>
       <button id="fix" class="quiet">Fix last round</button>
-      <button id="endgame" class="quiet">End game (clear scores)</button>
+      <button id="finish">Game end: announce winner</button>
+      <button id="endgame" class="quiet">Clear scores and leave game</button>
     </div>
     <form id="scores" hidden></form>
   </div>
@@ -88,10 +89,10 @@ async function load() {
   $("split").hidden = $("toggle").hidden = $("reveal").hidden = playing;
   if (!playing) $("scores").hidden = true;
   $("gamestatus").textContent = !playing ? "Game not started." :
-    `Rounds scored: ${g.rounds}. Screen shows ${g.view === "round" ? "round " + g.round : "the overall table"}. ` +
+    `Rounds scored: ${g.rounds}. Screen shows ${g.view === "round" ? "round " + g.round : g.view === "winner" ? "the WINNER" : "the overall table"}. ` +
     "Totals: " + g.teams.map(t => `${tname(t.team)}: ${t.total}`).join(", ");
   $("endround").textContent = `Round ${g.rounds + 1} ended`;
-  $("showround").disabled = $("fix").disabled = !g.rounds;
+  $("showround").disabled = $("fix").disabled = $("finish").disabled = !g.rounds;
   $("teams").replaceChildren(...Object.entries(teams).map(([n, names]) =>
     el("div", { class: "team" }, el("h2", {}, tname(n)), ...names.map(x => el("div", {}, x)),
       el("button", { type: "button", class: "quiet", onclick: () => rename(n) }, "Rename"))));
@@ -184,6 +185,7 @@ $("fix").onclick = async () => {
 };
 $("overall").onclick = () => act("gn_view", { p_view: "overall" });
 $("showround").onclick = () => act("gn_view", { p_view: "round" });
+$("finish").onclick = () => confirm("Finish the game and show the winner?") && act("gn_view", { p_view: "winner" });
 $("endgame").onclick = () => confirm("End the game and delete ALL scores?") && act("gn_end_game");
 $("reset").onclick = () => confirm("Delete all players and start over?") && act("gn_reset");
 poll(load);
