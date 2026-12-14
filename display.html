@@ -12,6 +12,7 @@
   #qr{padding:2.5vmin}
   #qr img,#qr canvas{width:min(74vh,88vw);height:auto}
   #url{margin:4px 0}
+  body.overall h1{font-size:min(10vh,8vw)}
 </style>
 </head>
 <body>
@@ -45,29 +46,32 @@ function roundChart(g) {
     el("div", { class: "bars" }, ...g.teams.map(t => el("div", { class: "bar" },
       el("b", {}, (t.points > 0 ? "+" : "") + t.points),
       el("i", { style: `height:${Math.max(1, 75 * t.points / max)}%;background:${color(t.team)}` }),
-      el("span", {}, "Team " + t.team))))];
+      el("span", {}, tname(t.team)))))];
 }
 
+// overall screen: only the header and the scoreboard, sized to fit the projector
 function overallTable(g) {
   const sorted = [...g.teams].sort((a, b) => b.total - a.total || a.team - b.team);
   const rank = t => 1 + sorted.filter(x => x.total > t.total).length;   // ties share a place
-  return [el("h2", {}, g.rounds ? "Overall scores after round " + g.rounds : "Let the game begin!"),
-    el("table", {}, el("tr", {}, el("th", {}, "Place"), el("th", {}, "Team"), el("th", {}, "Total")),
-      ...sorted.map(t => el("tr", { class: g.rounds && rank(t) === 1 ? "lead" : "" },
-        el("td", {}, String(rank(t))),
-        el("td", { style: `border-left:8px solid ${color(t.team)}` }, "Team " + t.team, el("small", {}, t.names.join(", "))),
-        el("td", { class: "total" }, String(t.total)))))];
+  return [el("table", { class: "scoreboard", style: `--rows:${sorted.length + 1}` },
+    el("tr", {}, el("th", {}, "Place"), el("th", {}, "Team"), el("th", {}, "Score")),
+    ...sorted.map(t => el("tr", { class: g.rounds && rank(t) === 1 ? "lead" : "" },
+      el("td", {}, String(rank(t))),
+      el("td", { style: `border-left:.3em solid ${color(t.team)}` }, tname(t.team)),
+      el("td", {}, String(t.total)))))];
 }
 
 let lastBoard = "";
 poll(async () => {
+  await loadNames();
   const g = await rpc("gn_scoreboard");
   const playing = g.view !== "lobby";
+  document.body.classList.toggle("overall", g.view === "overall");
   $("board").hidden = !playing;
   if (playing) {
     $("join").hidden = $("teams").hidden = true;
     last = "";                       // redraw the lobby when the game ends
-    const k = JSON.stringify(g);
+    const k = JSON.stringify([g, NAMES]);
     if (k !== lastBoard) {
       lastBoard = k;
       $("board").replaceChildren(...(g.view === "round" ? roundChart(g) : overallTable(g)));
@@ -76,7 +80,7 @@ poll(async () => {
   }
   lastBoard = "";
   const s = await rpc("gn_display");
-  const key = JSON.stringify(s);
+  const key = JSON.stringify([s, NAMES]);
   if (key === last) return;
   last = key;
   $("join").hidden = !!s.teams;
@@ -87,7 +91,7 @@ poll(async () => {
   $("names").replaceChildren(...s.names.map(n => el("span", { class: "chip" }, n)));
   $("teams").replaceChildren(...(s.teams || []).map((t, i) =>
     el("div", { class: "team", style: `animation-delay:${i * .7}s` },
-      el("h2", {}, "Team " + t.team), ...t.names.map(n => el("div", {}, n)))));
+      el("h2", {}, tname(t.team)), ...t.names.map(n => el("div", {}, n)))));
 });
 </script>
 </body>
