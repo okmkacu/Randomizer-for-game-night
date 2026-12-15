@@ -28,10 +28,38 @@ const store = {
 let token = store.get(), view = "";
 function show(key, ...nodes) { if (key !== view) { view = key; app.replaceChildren(...nodes); } }
 
+const ROLE_TEXT = {
+  mafia: ["MAFIA", "You are in the mafia. Stay hidden.", true],
+  doctor: ["DOCTOR", "You can save one person each night.", false],
+  civilian: ["CIVILIAN", "Find the mafia and vote them out.", false],
+  impostor: ["IMPOSTOR", "You do not know the word. Blend in!", true],
+};
+function roleScreen(r) {
+  const title = r.game === "mafia" ? "Mafia" : "Impostor";
+  const key = "role:" + JSON.stringify(r);
+  if (!r.joined && r.phase === "open") return show(key,
+    el("h2", {}, title + " game is starting"), el("p", {}, "Do you want to play?"),
+    el("button", { onclick: async () => {
+      err.textContent = "";
+      try { await rpc("gn_role_join", { p_token: token }); await refresh(); } catch (x) { err.textContent = x.message; }
+    } }, "Join the " + title + " game"));
+  if (!r.joined) return show(key, el("h2", {}, title + " game in progress"), el("p", {}, "You are not playing this one. Watch the screen!"));
+  if (r.phase !== "assigned") return show(key, el("h2", {}, "You're in the " + title + " game!"),
+    el("p", {}, r.phase === "open" ? "Waiting for everyone to join..." : "Joining is closed. Roles are coming..."));
+  const [big, hint, bad] = r.role === "crew"
+    ? [r.word, "You are crew. Talk about it without giving it away.", false]
+    : ROLE_TEXT[r.role] || [String(r.role).toUpperCase(), "", false];
+  const secret = el("div", { hidden: "" }, el("div", { class: "rolebig" + (bad ? " bad" : "") }, big), el("p", {}, hint));
+  show(key, el("h2", {}, title + " game"), el("p", {}, "Keep it secret. Tap to look, tap again to hide."),
+    el("button", { onclick: () => secret.hidden = !secret.hidden }, "Show / hide my role"), secret);
+}
+
 async function refresh() {
   if (token) {
     const me = await rpc("gn_me", { p_token: token });
     if (me) {
+      const rr = await rpc("gn_role_me", { p_token: token }).catch(() => null);
+      if (rr && rr.phase !== "off") return roleScreen(rr);
       if (me.team) await loadNames();
       if (me.team) return show(JSON.stringify([me, NAMES]),
         el("p", {}, me.name + ", you are in"),
