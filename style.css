@@ -88,3 +88,12 @@ button.quiet{background:transparent;color:#fff;border:1px solid var(--line);box-
 @keyframes fall{to{transform:translateY(112vh) rotate(900deg)}}
 @keyframes bob{50%{transform:translateY(-2vh)}}
 @media (prefers-reduced-motion:reduce){.confetti{display:none}}
+
+/* ===== role games ===== */
+.rolebig{font-size:clamp(44px,16vw,96px);font-weight:800;color:var(--orange);margin:12px 0;line-height:1.1;overflow-wrap:anywhere}
+.rolebig.bad{color:#ff4d5e}
+#roles .rolebig{font-size:min(18vh,13vw);margin:6vh 0 2vh}
+#roles p{font-size:min(5vh,4vw)}
+#roles .chips{font-size:min(3.4vh,3vw)}
+#rolepanel label{display:inline-block;margin:4px 8px;text-align:left}
+#rolepanel #ldoc{vertical-align:bottom}
