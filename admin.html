@@ -53,6 +53,32 @@
     <button id="generate">Generate teams</button>
     <button id="reveal"></button>
   </div>
+  <div class="panel" id="rolepanel" hidden>
+    <h2>Role games: Mafia and Impostor</h2>
+    <p id="rstatus"></p>
+    <div id="rstart">
+      <button id="rmafia">Start Mafia game</button>
+      <button id="rimpostor">Start Impostor game</button>
+    </div>
+    <div id="ropen" hidden><button id="rclose">Everyone is in: close joining</button></div>
+    <div id="rsetup" hidden>
+      <label><span id="lbadtext"></span><br><input id="rbad" type="number" min="1" value="1"></label>
+      <label id="ldoc"><br><input id="rdoc" type="checkbox"> Include a doctor</label>
+      <div id="rwordbox" hidden>
+        <input id="rwordtext" placeholder="Word or object the crew will see" maxlength="60" aria-label="Word">
+        <p id="wordcount"></p>
+        <label>Or upload a list of words (CSV, one per line)<br><input id="rwordcsv" type="file" accept=".csv,text/csv"></label>
+        <button id="rclearwords" class="quiet">Clear saved words</button>
+        <p>Leave the box empty to pick a random saved word.</p>
+      </div>
+      <p id="rcivs"></p>
+      <button id="rassign"></button>
+      <button id="rreopen" class="quiet">Reopen joining</button>
+    </div>
+    <div class="chips" id="rplayers"></div>
+    <p>Roles show here and on each player's phone. Keep this page off the projector.</p>
+    <button id="rend" class="quiet" hidden>End role game</button>
+  </div>
   <div class="grid" id="teams"></div>
   <div class="chips" id="players"></div>
   <button id="reset" class="quiet">New game (delete everyone)</button>
@@ -123,11 +149,11 @@ $("add").onsubmit = async e => {
   if (await act("gn_add", { p_name: $("newname").value })) $("newname").value = "";
 };
 // uses the column headed "name", or the first column if there is no header
-function namesFromCsv(text) {
+function namesFromCsv(text, head = /^(full ?)?name$/i) {
   const rows = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(l => l.trim()).map(line =>
     [...line.matchAll(/(?:^|[,;])\s*("(?:[^"]|"")*"|[^,;]*)/g)].map(m =>
       m[1].trim().replace(/^"|"$/g, "").replace(/""/g, '"')));
-  const col = rows.length ? rows[0].findIndex(c => /^(full ?)?name$/i.test(c)) : -1;
+  const col = rows.length ? rows[0].findIndex(c => head.test(c)) : -1;
   return (col >= 0 ? rows.slice(1) : rows).map(r => (r[Math.max(col, 0)] || "").trim()).filter(Boolean);
 }
 $("csv").onchange = async e => {
@@ -188,7 +214,67 @@ $("showround").onclick = () => act("gn_view", { p_view: "round" });
 $("finish").onclick = () => confirm("Finish the game and show the winner?") && act("gn_view", { p_view: "winner" });
 $("endgame").onclick = () => confirm("End the game and delete ALL scores?") && act("gn_end_game");
 $("reset").onclick = () => confirm("Delete all players and start over?") && act("gn_reset");
+
+// ===== role games =====
+let ra = null, lastRoles = "";
+const ROLE_NAMES = { mafia: "MAFIA", doctor: "DOCTOR", civilian: "civilian", impostor: "IMPOSTOR", crew: "crew" };
+function civs() {
+  if (!ra || ra.phase === "off") return;
+  const mafia = ra.game === "mafia", n = ra.players.length, bad = +$("rbad").value || 0;
+  const doc = mafia && $("rdoc").checked ? 1 : 0, left = n - bad - doc;
+  $("rcivs").textContent = `${n} players: ${bad} ${mafia ? "mafia" : "impostor(s)"}` + (doc ? ", 1 doctor" : "") +
+    `, ${left} ${mafia ? "civilians" : "crew"}` + (left < 1 ? " (too many special roles!)" : "");
+}
+async function roleAct(name, args = {}) {
+  err.textContent = "";
+  try { await rpc(name, { p_pass: pass, ...args }); await loadRoles(); return true; }
+  catch (e) { err.textContent = e.message; return false; }
+}
+async function loadRoles() {
+  if (!pass) return;
+  try { ra = await rpc("gn_role_admin", { p_pass: pass }); }
+  catch { $("rolepanel").hidden = true; return; }      // roles.sql not run yet
+  $("rolepanel").hidden = false;
+  const key = JSON.stringify(ra);
+  if (key !== lastRoles) {
+    lastRoles = key;                                   // only lists and labels change, typed values stay
+    const ph = ra.phase, mafia = ra.game === "mafia";
+    $("rstart").hidden = ph !== "off";
+    $("ropen").hidden = ph !== "open";
+    $("rsetup").hidden = !(ph === "closed" || ph === "assigned");
+    $("rend").hidden = ph === "off";
+    $("ldoc").hidden = !mafia;
+    $("rwordbox").hidden = mafia;
+    $("lbadtext").textContent = mafia ? "Number of mafia" : "Number of impostors";
+    $("rassign").textContent = ph === "assigned" ? "Deal again (new random roles)" : "Assign roles";
+    $("wordcount").textContent = ra.words + " words saved";
+    $("rstatus").textContent = ph === "off" ? "No role game running." :
+      (mafia ? "Mafia" : "Impostor") + " game: " + { open: "players are joining", closed: "joining closed", assigned: "roles sent to phones" }[ph] +
+      ` (${ra.players.length} joined)` + (ph === "assigned" && !mafia ? `. The word is "${ra.word}"` : "");
+    $("rplayers").replaceChildren(...ra.players.map(p =>
+      el("span", { class: "chip" }, p.role ? `${p.name}: ${ROLE_NAMES[p.role]}` : p.name)));
+  }
+  civs();
+}
+$("rmafia").onclick = () => roleAct("gn_role_start", { p_game: "mafia" });
+$("rimpostor").onclick = () => roleAct("gn_role_start", { p_game: "impostor" });
+$("rclose").onclick = () => roleAct("gn_role_set_open", { p_open: false });
+$("rreopen").onclick = () => (ra.phase !== "assigned" || confirm("Reopen joining? The roles already dealt will be cleared.")) &&
+  roleAct("gn_role_set_open", { p_open: true });
+$("rassign").onclick = () => roleAct("gn_role_assign", { p_bad: +$("rbad").value, p_doctor: $("rdoc").checked, p_word: $("rwordtext").value });
+$("rend").onclick = () => confirm("End the role game?") && roleAct("gn_role_end");
+$("rclearwords").onclick = () => confirm("Delete all saved words?") && roleAct("gn_role_clear_words");
+$("rbad").oninput = $("rdoc").onchange = civs;
+$("rwordcsv").onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const words = namesFromCsv(await file.text(), /^(words?|objects?|items?)$/i);
+  e.target.value = "";
+  if (words.length) await roleAct("gn_role_words", { p_words: words });
+  else err.textContent = "No words found in that file.";
+};
 poll(load);
+poll(loadRoles);
 </script>
 </body>
 </html>
