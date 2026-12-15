@@ -35,6 +35,7 @@
 </section>
 <section id="teams" class="grid reveal" hidden></section>
 <section id="board" hidden></section>
+<section id="roles" hidden></section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <p id="err" role="alert"></p>
 </main>
@@ -87,8 +88,29 @@ function winnerScreen(g) {
       `${1 + sorted.filter(x => x.total > t.total).length}. ${tname(t.team)}: ${t.total}`)))), ...confetti];
 }
 
-let lastBoard = "";
+function roleScreen(r) {
+  const msg = { open: "Open the game page on your phone and tap JOIN",
+    closed: "Joining is closed. Roles are on the way...",
+    assigned: "Roles are on your phones. Look at your screen and keep it secret!" }[r.phase];
+  return [el("div", { class: "rolebig" }, r.game === "mafia" ? "MAFIA" : "IMPOSTOR"), el("p", {}, msg),
+    ...(r.phase === "assigned" ? [] : [el("div", { class: "count" }, String(r.count))]),
+    ...(r.phase === "open" ? [el("div", { class: "chips" }, ...r.names.map(n => el("span", { class: "chip" }, n)))] : [])];
+}
+
+let lastBoard = "", lastRole = "";
 poll(async () => {
+  let rd;
+  try { rd = await rpc("gn_role_display"); } catch { rd = { phase: "off" }; }   // works even before roles.sql is run
+  $("roles").hidden = rd.phase === "off";
+  if (rd.phase !== "off") {
+    $("join").hidden = $("teams").hidden = $("board").hidden = true;
+    document.body.classList.remove("overall");
+    last = ""; lastBoard = "";
+    const k = JSON.stringify(rd);
+    if (k !== lastRole) { lastRole = k; $("roles").replaceChildren(...roleScreen(rd)); }
+    return;
+  }
+  lastRole = "";
   await loadNames();
   const g = await rpc("gn_scoreboard");
   const playing = g.view !== "lobby";
